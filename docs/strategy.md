@@ -6,7 +6,7 @@
 - Regime confirmation also requires DI+ > DI− for longs or DI− > DI+ for shorts.
 - Stop: 1.5 × M1 ATR14. Target: 1.5R.
 - Risk: 2% equity nominal risk per trade; maximum five entries/day; daily equity loss limit 4%; one position per symbol+magic.
-- Filters: spread default 80 points (broker-specific placeholder), broker-server session 07:00–20:00, margin preflight rejects if estimated margin exceeds 80% of free margin.
+- Filters: spread default 80 points plus spread <= 10% of M1 ATR (both configurable), broker-server session 07:00–20:00, margin preflight rejects if estimated margin exceeds 80% of free margin.
 - Automatic break-even: default trigger at +1.0R; SL moves to entry (optional offset in broker points), only in the protective direction and subject to broker stop/freeze constraints.
 - No grid, martingale, averaging down or recovery sizing.
 
