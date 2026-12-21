@@ -21,6 +21,9 @@ input ulong  InpMagic             = 26012201;
 input int    InpDeviationPoints   = 30;
 input double InpMinADX            = 18.0; // M5 trend-strength floor
 input double InpMinBodyATR        = 0.25; // M1 signal candle body / ATR floor
+input bool   InpUseBreakEven      = true;
+input double InpBreakEvenTriggerR = 1.0;  // Move SL at this open-profit multiple
+input int    InpBreakEvenOffsetPoints = 0; // Optional lock-in offset beyond entry
 
 int hEma50 = INVALID_HANDLE, hEma200 = INVALID_HANDLE;
 int hEma20 = INVALID_HANDLE, hRsi = INVALID_HANDLE, hAtr = INVALID_HANDLE;
@@ -179,11 +182,13 @@ void EvaluateAndTrade()
    if(!RiskGuard(reason)) { Print("Risk/Supervisor veto: ", reason); return; }
 
    // Regime Agent: completed M5 candle only.
-   double ema50, ema200, m5Close, adx;
+   double ema50, ema200, m5Close, adx, plusDI, minusDI;
    if(!ReadValue(hEma50, 0, 1, ema50) ||
       !ReadValue(hEma200, 0, 1, ema200) ||
       !ReadClose(PERIOD_M5, 1, m5Close) ||
-      !ReadValue(hAdx, 0, 1, adx)) return;
+      !ReadValue(hAdx, 0, 1, adx) ||
+      !ReadValue(hAdx, 1, 1, plusDI) ||
+      !ReadValue(hAdx, 2, 1, minusDI)) return;
    // Regime Agent rejects weak/indecisive trends; ADX is directional-neutral.
    if(adx < InpMinADX) return;
 
@@ -252,7 +257,7 @@ int OnInit()
    if(InpRiskPercent <= 0 || InpRiskPercent > 2.0 ||
       InpDailyLossLimitPct <= 0 || InpMaxTradesPerDay < 1 ||
       InpStopATRMultiplier <= 0 || InpTakeProfitR <= 0 ||
-      InpMinADX < 0 || InpMinBodyATR < 0)
+      InpMinADX < 0 || InpMinBodyATR < 0 ||\n      InpBreakEvenTriggerR <= 0 || InpBreakEvenOffsetPoints < 0)
    {
       Print("Invalid inputs. Risk is capped at 2% per trade in this baseline.");
       return INIT_PARAMETERS_INCORRECT;
