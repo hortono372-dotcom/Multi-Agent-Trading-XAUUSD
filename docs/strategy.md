@@ -1,27 +1,18 @@
 # XAUUSD balanced scalping strategy
 
-## Instruments and timeframes
-- Intended symbol: broker's XAUUSD symbol (suffixes must be configured by attaching EA to the exact chart symbol).
-- Regime timeframe: M5.
-- Entry timeframe: M1.
-- Decisions use completed candles only; entries are evaluated once per new M1 bar.
+- Instrument: broker's XAUUSD symbol; attach to the exact symbol/chart.
+- Regime: completed M5 candles, EMA50/EMA200 structure plus ADX14 floor (default 18).
+- Entry: completed M1 EMA20 reclaim/loss, RSI14 confirmation (long 52–68, short 32–48), and signal candle body at least 0.25 × M1 ATR14.
+- Stop: 1.5 × M1 ATR14. Target: 1.5R.
+- Risk: 2% equity nominal risk per trade; maximum five entries/day; daily equity loss limit 4%; one position per symbol+magic.
+- Filters: spread default 80 points (broker-specific placeholder), broker-server session 07:00–20:00, margin preflight rejects if estimated margin exceeds 80% of free margin.
+- No grid, martingale, averaging down or recovery sizing.
 
-## Regime filter
-- Long bias: M5 EMA(50) > EMA(200), and last completed close above EMA(50).
-- Short bias: M5 EMA(50) < EMA(200), and last completed close below EMA(50).
-- Otherwise neutral; do not trade.
-
-## Entry trigger
-- Long: bullish regime, previous completed M1 close at/below EMA(20), latest completed M1 close above EMA(20), and RSI(14) between 52 and 68.
-- Short: bearish regime, previous completed M1 close at/above EMA(20), latest completed M1 close below EMA(20), and RSI(14) between 32 and 48.
-- ATR(14) on M1 must be valid. Initial stop distance = 1.5 × ATR.
-- Take-profit distance = 1.5 × initial stop distance (1.5R).
-
-## Filters and execution
-- Maximum spread is an input in broker points; default 80 points is only a starting placeholder and must be calibrated to the broker's XAUUSD quote precision.
-- One open position per symbol and magic number.
-- Server-time trading window defaults to 07:00–20:00; adjust for broker time and liquidity.
-- No entry on incomplete bars. No averaging down, grid, martingale or recovery sizing.
+## Why these filters exist
+ADX attempts to avoid weak directional structure; candle-body/ATR rejects very small trigger candles; margin preflight avoids sending orders that consume nearly all free margin. They can also reduce trade frequency and may not improve expectancy. Validate thresholds with out-of-sample data rather than optimizing on one period.
 
 ## Known limitations
-The baseline has no news calendar, volatility-event classifier, dynamic spread percentile, partial close, break-even or trailing stop. These are candidates for later research, not assumptions of profitability. Backtest across different volatility regimes and include realistic spread, commission and slippage.
+No economic-calendar/news feed, tick-level liquidity model, volatility regime percentile, partial close, break-even or trailing stop. Emergency liquidation is best-effort and cannot overcome broker/network/market unavailability. Spread, slippage, commission and swap must be modeled realistically.
+
+## Validation gate
+Compile in MetaEditor, run real-tick Strategy Tester, inspect every retcode and sizing case, test out-of-sample periods and forward-test on demo. No profitability or production-readiness claim is made.
