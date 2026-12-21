@@ -13,6 +13,9 @@ The EA calculates stop price from ATR and uses `OrderCalcProfit` for a one-lot h
 `risk_cash / abs(loss_for_1_lot)`
 It is rounded down to the broker's volume step and constrained by min/max volume. If the minimum lot would exceed the risk budget, the EA skips the trade.
 
+## Automatic break-even
+The EA can move the stop to entry after the configured favorable R multiple (default 1.0R). An optional point offset can place the stop slightly beyond entry, but it does not guarantee net breakeven after commission, swap, spread or slippage. The manager only tightens stops and respects broker stop/freeze distances. If the modification is rejected or terminal connectivity is lost, the original broker-side SL remains in place.
+
 ## Important caveats
 The 2% is a planned risk estimate, not a guaranteed maximum. Gaps, slippage, spread widening, execution failures and broker contract specifications can cause a larger realized loss. The daily baseline is stored in a terminal Global Variable; test restart/day-rollover behavior on the target terminal. Broker server time controls the session and daily boundary.
 
