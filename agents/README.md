@@ -13,7 +13,7 @@
 - Regime adds ADX strength and directional DI+/DI− confirmation to EMA trend structure.
 - Signal adds a minimum candle-body-to-ATR quality test and candle-direction confirmation to reject weak reclaim candles.
 - Position-protection submodule manages automatic break-even on every tick, only tightening SL at the configured R trigger.
-- Risk remains deterministic and fail-closed; volume is rounded down and a below-minimum safe volume means no trade.
+- Risk remains deterministic and fail-closed; volume is rounded down, below-minimum safe volume means no trade, and spread is checked both in points and relative to ATR.
 - Execution adds an estimated-margin preflight and retains broker retcode auditing.
 - Supervisor coordinates the sequence and prevents duplicate exposure.
 - QA evaluates out-of-sample performance, parameter sensitivity, realistic costs and drawdown; it must not optimize solely for net profit.
