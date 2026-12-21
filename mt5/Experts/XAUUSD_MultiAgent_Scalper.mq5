@@ -257,7 +257,8 @@ int OnInit()
    if(InpRiskPercent <= 0 || InpRiskPercent > 2.0 ||
       InpDailyLossLimitPct <= 0 || InpMaxTradesPerDay < 1 ||
       InpStopATRMultiplier <= 0 || InpTakeProfitR <= 0 ||
-      InpMinADX < 0 || InpMinBodyATR < 0 ||\n      InpBreakEvenTriggerR <= 0 || InpBreakEvenOffsetPoints < 0)
+      InpMinADX < 0 || InpMinBodyATR < 0 ||
+      InpBreakEvenTriggerR <= 0 || InpBreakEvenOffsetPoints < 0)
    {
       Print("Invalid inputs. Risk is capped at 2% per trade in this baseline.");
       return INIT_PARAMETERS_INCORRECT;
