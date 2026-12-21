@@ -176,6 +176,68 @@ double CalculateVolume(ENUM_ORDER_TYPE orderType, double entry, double stop)
    return NormalizeDouble(volume, digits);
 }
 
+
+void ManageBreakEven()
+{
+   if(!InpUseBreakEven || InpBreakEvenTriggerR <= 0) return;
+   MqlTick tick;
+   if(!SymbolInfoTick(_Symbol, tick) || tick.ask <= tick.bid) return;
+   int stopsLevel = (int)SymbolInfoInteger(_Symbol, SYMBOL_TRADE_STOPS_LEVEL);
+   int freezeLevel = (int)SymbolInfoInteger(_Symbol, SYMBOL_TRADE_FREEZE_LEVEL);
+   double minDistance = MathMax(stopsLevel, freezeLevel) * _Point;
+
+   for(int i = PositionsTotal()-1; i >= 0; --i)
+   {
+      ulong ticket = PositionGetTicket(i);
+      if(ticket == 0) continue;
+      if(PositionGetString(POSITION_SYMBOL) != _Symbol ||
+         (ulong)PositionGetInteger(POSITION_MAGIC) != InpMagic) continue;
+
+      ENUM_POSITION_TYPE side = (ENUM_POSITION_TYPE)PositionGetInteger(POSITION_TYPE);
+      double openPrice = PositionGetDouble(POSITION_PRICE_OPEN);
+      double currentSL = PositionGetDouble(POSITION_SL);
+      double currentTP = PositionGetDouble(POSITION_TP);
+      if(openPrice <= 0 || currentTP <= 0) continue;
+
+      double initialRisk = MathAbs(currentTP - openPrice) / InpTakeProfitR;
+      if(initialRisk <= 0) continue;
+      double marketPrice = (side == POSITION_TYPE_BUY) ? tick.bid : tick.ask;
+      double favorableMove = (side == POSITION_TYPE_BUY)
+                             ? marketPrice - openPrice : openPrice - marketPrice;
+      if(favorableMove < initialRisk * InpBreakEvenTriggerR) continue;
+
+      double offset = InpBreakEvenOffsetPoints * _Point;
+      double newSL = (side == POSITION_TYPE_BUY) ? openPrice + offset : openPrice - offset;
+      newSL = NormalizeDouble(newSL, _Digits);
+
+      // Only tighten protection; never move SL farther from market.
+      if(side == POSITION_TYPE_BUY)
+      {
+         if(currentSL > 0 && newSL <= currentSL + _Point * 0.5) continue;
+         if(marketPrice - newSL < minDistance) continue;
+      }
+      else if(side == POSITION_TYPE_SELL)
+      {
+         if(currentSL > 0 && newSL >= currentSL - _Point * 0.5) continue;
+         if(newSL - marketPrice < minDistance) continue;
+      }
+      else continue;
+
+      if(trade.PositionModify(ticket, newSL, currentTP))
+      {
+         uint rc = trade.ResultRetcode();
+         if(rc == TRADE_RETCODE_DONE || rc == TRADE_RETCODE_NO_CHANGES)
+            Print("Break-even applied. Ticket=", ticket, " SL=", newSL);
+         else
+            Print("Break-even modify not confirmed. Ticket=", ticket, " retcode=", rc,
+                  " ", trade.ResultRetcodeDescription());
+      }
+      else
+         Print("Break-even request failed. Ticket=", ticket, " retcode=",
+               trade.ResultRetcode(), " ", trade.ResultRetcodeDescription());
+   }
+}
+
 void EvaluateAndTrade()
 {
    string reason;
@@ -193,8 +255,8 @@ void EvaluateAndTrade()
    if(adx < InpMinADX) return;
 
    int direction = 0;
-   if(ema50 > ema200 && m5Close > ema50) direction = 1;
-   if(ema50 < ema200 && m5Close < ema50) direction = -1;
+   if(ema50 > ema200 && m5Close > ema50 && plusDI > minusDI) direction = 1;
+   if(ema50 < ema200 && m5Close < ema50 && minusDI > plusDI) direction = -1;
    if(direction == 0) return;
 
    // Signal Agent: EMA20 reclaim/loss + RSI confirmation on closed M1 bars.
@@ -209,6 +271,8 @@ void EvaluateAndTrade()
    double signalOpen = iOpen(_Symbol, PERIOD_M1, 1);
    double bodyAtr = MathAbs(closeNow - signalOpen) / atr;
    if(signalOpen <= 0 || bodyAtr < InpMinBodyATR) return;
+   if(direction == 1 && closeNow <= signalOpen) return;
+   if(direction == -1 && closeNow >= signalOpen) return;
 
    bool buySignal  = direction == 1 && closePrev <= emaPrev && closeNow > emaNow && rsi >= 52 && rsi <= 68;
    bool sellSignal = direction == -1 && closePrev >= emaPrev && closeNow < emaNow && rsi >= 32 && rsi <= 48;
@@ -307,6 +371,7 @@ void OnDeinit(const int reason)
 
 void OnTick()
 {
+   ManageBreakEven();
    // Reset daily baseline/counters on broker-server date rollover.
    string today = DateKey();
    if(today != dayKey)
