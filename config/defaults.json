@@ -1,0 +1,23 @@
+{
+  "profile": "balanced",
+  "platform": "MetaTrader 5",
+  "symbol": "chart_symbol",
+  "reference_balance_usd": 1000,
+  "risk_percent_per_trade": 2.0,
+  "daily_loss_limit_percent": 4.0,
+  "max_positions": 1,
+  "max_trades_per_day": 5,
+  "regime_timeframe": "M5",
+  "entry_timeframe": "M1",
+  "ema_regime_fast": 50,
+  "ema_regime_slow": 200,
+  "ema_pullback": 20,
+  "rsi_period": 14,
+  "atr_period": 14,
+  "stop_atr_multiplier": 1.5,
+  "take_profit_r": 1.5,
+  "max_spread_points": 80,
+  "session_start_server_hour": 7,
+  "session_end_server_hour": 20,
+  "magic_number": 26012201
+}
