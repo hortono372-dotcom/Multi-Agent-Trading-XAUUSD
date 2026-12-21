@@ -184,7 +184,8 @@ void EvaluateAndTrade()
       !ReadValue(hEma200, 0, 1, ema200) ||
       !ReadClose(PERIOD_M5, 1, m5Close) ||
       !ReadValue(hAdx, 0, 1, adx)) return;
-   // Regime Agent rejects weak/indecisive trends; ADX is directional-neutral.\n   if(adx < InpMinADX) return;
+   // Regime Agent rejects weak/indecisive trends; ADX is directional-neutral.
+   if(adx < InpMinADX) return;
 
    int direction = 0;
    if(ema50 > ema200 && m5Close > ema50) direction = 1;
@@ -200,7 +201,11 @@ void EvaluateAndTrade()
       !ReadClose(PERIOD_M1, 1, closeNow) ||
       !ReadClose(PERIOD_M1, 2, closePrev) || atr <= 0) return;
 
-   double signalOpen = iOpen(_Symbol, PERIOD_M1, 1);\n   double bodyAtr = MathAbs(closeNow - signalOpen) / atr;\n   if(signalOpen <= 0 || bodyAtr < InpMinBodyATR) return;\n\n   bool buySignal  = direction == 1 && closePrev <= emaPrev && closeNow > emaNow && rsi >= 52 && rsi <= 68;
+   double signalOpen = iOpen(_Symbol, PERIOD_M1, 1);
+   double bodyAtr = MathAbs(closeNow - signalOpen) / atr;
+   if(signalOpen <= 0 || bodyAtr < InpMinBodyATR) return;
+
+   bool buySignal  = direction == 1 && closePrev <= emaPrev && closeNow > emaNow && rsi >= 52 && rsi <= 68;
    bool sellSignal = direction == -1 && closePrev >= emaPrev && closeNow < emaNow && rsi >= 32 && rsi <= 48;
    if(!buySignal && !sellSignal) return;
 
@@ -215,8 +220,13 @@ void EvaluateAndTrade()
    int stopsLevel = (int)SymbolInfoInteger(_Symbol, SYMBOL_TRADE_STOPS_LEVEL);
    if(stopDist < stopsLevel * _Point) { Print("Stop distance below broker minimum"); return; }
 
-   // Execution Agent preflight: ensure broker margin estimate is affordable.\n   double volume = CalculateVolume(type, entry, sl);
-   if(volume <= 0) { Print("Risk Agent veto: volume below minimum or sizing failed"); return; }\n   double marginRequired = 0.0;\n   if(!OrderCalcMargin(type, _Symbol, volume, entry, marginRequired) ||\n      marginRequired <= 0 || marginRequired > AccountInfoDouble(ACCOUNT_MARGIN_FREE) * 0.80)\n   { Print("Execution Agent veto: insufficient free margin or margin calculation failed"); return; }
+   // Execution Agent preflight: ensure broker margin estimate is affordable.
+   double volume = CalculateVolume(type, entry, sl);
+   if(volume <= 0) { Print("Risk Agent veto: volume below minimum or sizing failed"); return; }
+   double marginRequired = 0.0;
+   if(!OrderCalcMargin(type, _Symbol, volume, entry, marginRequired) ||
+      marginRequired <= 0 || marginRequired > AccountInfoDouble(ACCOUNT_MARGIN_FREE) * 0.80)
+   { Print("Execution Agent veto: insufficient free margin or margin calculation failed"); return; }
 
    trade.SetExpertMagicNumber(InpMagic);
    trade.SetDeviationInPoints(InpDeviationPoints);
@@ -241,7 +251,8 @@ int OnInit()
 {
    if(InpRiskPercent <= 0 || InpRiskPercent > 2.0 ||
       InpDailyLossLimitPct <= 0 || InpMaxTradesPerDay < 1 ||
-      InpStopATRMultiplier <= 0 || InpTakeProfitR <= 0 ||\n      InpMinADX < 0 || InpMinBodyATR < 0)
+      InpStopATRMultiplier <= 0 || InpTakeProfitR <= 0 ||
+      InpMinADX < 0 || InpMinBodyATR < 0)
    {
       Print("Invalid inputs. Risk is capped at 2% per trade in this baseline.");
       return INIT_PARAMETERS_INCORRECT;
@@ -262,10 +273,12 @@ int OnInit()
    hEma200 = iMA(_Symbol, PERIOD_M5, 200, 0, MODE_EMA, PRICE_CLOSE);
    hEma20  = iMA(_Symbol, PERIOD_M1, 20, 0, MODE_EMA, PRICE_CLOSE);
    hRsi    = iRSI(_Symbol, PERIOD_M1, 14, PRICE_CLOSE);
-   hAtr    = iATR(_Symbol, PERIOD_M1, 14);\n   hAdx    = iADX(_Symbol, PERIOD_M5, 14);
+   hAtr    = iATR(_Symbol, PERIOD_M1, 14);
+   hAdx    = iADX(_Symbol, PERIOD_M5, 14);
 
    if(hEma50 == INVALID_HANDLE || hEma200 == INVALID_HANDLE ||
-      hEma20 == INVALID_HANDLE || hRsi == INVALID_HANDLE || hAtr == INVALID_HANDLE ||\n      hAdx == INVALID_HANDLE)
+      hEma20 == INVALID_HANDLE || hRsi == INVALID_HANDLE || hAtr == INVALID_HANDLE ||
+      hAdx == INVALID_HANDLE)
    {
       Print("Indicator initialization failed.");
       return INIT_FAILED;
@@ -282,7 +295,8 @@ void OnDeinit(const int reason)
    if(hEma200 != INVALID_HANDLE) IndicatorRelease(hEma200);
    if(hEma20 != INVALID_HANDLE) IndicatorRelease(hEma20);
    if(hRsi != INVALID_HANDLE) IndicatorRelease(hRsi);
-   if(hAtr != INVALID_HANDLE) IndicatorRelease(hAtr);\n   if(hAdx != INVALID_HANDLE) IndicatorRelease(hAdx);
+   if(hAtr != INVALID_HANDLE) IndicatorRelease(hAtr);
+   if(hAdx != INVALID_HANDLE) IndicatorRelease(hAdx);
 }
 
 void OnTick()
