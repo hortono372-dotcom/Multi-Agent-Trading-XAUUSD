@@ -6,6 +6,7 @@
 - Daily equity loss limit: 4% of the recorded day-start equity; block new entries after the limit is reached.
 - Maximum open positions: one per symbol and EA magic number.
 - Maximum entries per day: five.
+- Spread must pass both the absolute points cap and the relative spread-to-M1-ATR cap (default 10%).
 - No martingale, grid, lot multiplier or loss recovery.
 
 ## Position sizing
