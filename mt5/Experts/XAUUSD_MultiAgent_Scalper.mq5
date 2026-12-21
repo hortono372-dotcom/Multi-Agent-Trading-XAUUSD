@@ -13,6 +13,7 @@ input double InpRiskPercent       = 2.0;
 input double InpDailyLossLimitPct = 4.0;
 input int    InpMaxTradesPerDay   = 5;
 input int    InpMaxSpreadPoints   = 80;
+input double InpMaxSpreadATRPercent = 10.0; // Spread must be <= this % of M1 ATR
 input int    InpSessionStartHour  = 7;   // broker server time
 input int    InpSessionEndHour    = 20;  // broker server time
 input double InpStopATRMultiplier = 1.5;
@@ -141,7 +142,13 @@ bool RiskGuard(string &reason)
    if(!SymbolInfoTick(_Symbol, tick) || tick.ask <= tick.bid)
    { reason = "Invalid tick"; return false; }
    double spreadPts = (tick.ask - tick.bid) / _Point;
-   if(spreadPts > InpMaxSpreadPoints) { reason = "Spread filter"; return false; }
+   if(spreadPts > InpMaxSpreadPoints) { reason = "Absolute spread filter"; return false; }
+   double currentAtr = 0.0;
+   if(!ReadValue(hAtr, 0, 1, currentAtr) || currentAtr <= 0)
+   { reason = "ATR unavailable for relative spread check"; return false; }
+   double spreadAtrPct = 100.0 * (tick.ask - tick.bid) / currentAtr;
+   if(spreadAtrPct > InpMaxSpreadATRPercent)
+   { reason = "Spread too large relative to ATR"; return false; }
    if(!SessionAllowed()) { reason = "Outside server-time session"; return false; }
    reason = "Approved";
    return true;
@@ -321,7 +328,7 @@ int OnInit()
    if(InpRiskPercent <= 0 || InpRiskPercent > 2.0 ||
       InpDailyLossLimitPct <= 0 || InpMaxTradesPerDay < 1 ||
       InpStopATRMultiplier <= 0 || InpTakeProfitR <= 0 ||
-      InpMinADX < 0 || InpMinBodyATR < 0 ||
+      InpMinADX < 0 || InpMinBodyATR < 0 || InpMaxSpreadATRPercent <= 0 ||
       InpBreakEvenTriggerR <= 0 || InpBreakEvenOffsetPoints < 0)
    {
       Print("Invalid inputs. Risk is capped at 2% per trade in this baseline.");
