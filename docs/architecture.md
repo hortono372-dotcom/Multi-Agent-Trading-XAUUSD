@@ -21,7 +21,7 @@ The six roles are deterministic modules inside one MetaTrader 5 Expert Advisor. 
 
 ## 3. Risk Management Agent
 - Final veto authority.
-- Enforces risk percentage <= 2%, daily equity drawdown, trade-count cap, one-position rule, spread/session filters and safe volume rounding.
+- Enforces risk percentage <= 2%, daily equity drawdown, trade-count cap, one-position rule, absolute and ATR-relative spread filters, session filters and safe volume rounding.
 - Uses OrderCalcProfit for stop-loss cash risk; if minimum lot breaches budget, skip.
 - No martingale, grid, averaging down or recovery sizing.
 
