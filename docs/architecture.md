@@ -1,26 +1,45 @@
-# System architecture
+# Agent architecture and intelligence contracts
 
-## Design principle
-The first release is a **single MT5 EA with deterministic, separated modules**. The agent roles below define decision ownership and interfaces; they are not autonomous LLM processes running inside MetaTrader. This keeps order placement auditable and avoids network/runtime dependencies in the trading loop.
+## Operating model
+The six roles are deterministic modules inside one MetaTrader 5 Expert Advisor. They are not independent cloud/LLM agents. Each module has a narrow contract, explicit veto authority and fail-closed behavior: unavailable, stale or invalid inputs mean no trade.
 
-## Agent roles
-1. **Market Regime Agent** — reads M5 EMA 50/200; returns bullish, bearish, or neutral. Neutral means no trade.
-2. **Signal Agent** — reads closed M1 bars, EMA 20, RSI 14 and ATR 14; proposes direction, stop distance and confidence conditions.
-3. **Risk Agent** — checks daily drawdown, position count, spread and volume risk. It has veto power and must run before execution.
-4. **Execution Agent** — validates symbol/trading permissions, computes volume, submits market orders, and records retcodes.
-5. **Supervisor Agent** — enforces one-position and daily trade limits, blocks stale/invalid data, and coordinates shutdown.
-6. **QA/Backtest Agent** — offline role for data quality, parameter sensitivity, out-of-sample and forward-test reports. It never places live orders.
+## 1. Market Regime Agent
+- Inputs: completed M5 EMA(50), EMA(200), close and ADX(14).
+- LONG only when EMA50 > EMA200 and close > EMA50.
+- SHORT only when EMA50 < EMA200 and close < EMA50.
+- Reject neutral structure and ADX below configurable floor (default 18).
+- ADX measures strength, not direction; direction comes from EMA structure.
 
-## Decision pipeline
-`Market data -> Regime -> Signal -> Risk veto -> Execution -> Audit log`
+## 2. Signal Agent
+- Inputs: completed M1 EMA(20), RSI(14), ATR(14), prior/current closed candles and regime.
+- Requires a pullback/reclaim across EMA20 in the regime direction.
+- Long RSI band 52–68; short RSI band 32–48.
+- Rejects signal candles whose body is below 0.25 ATR by default.
+- ATR defines initial stop distance. Signal is a proposal, never an order.
 
-Each stage must return a valid result; missing indicator data, invalid prices, failed sizing or failed broker checks result in **no trade**.
+## 3. Risk Management Agent
+- Final veto authority.
+- Enforces risk percentage <= 2%, daily equity drawdown, trade-count cap, one-position rule, spread/session filters and safe volume rounding.
+- Uses OrderCalcProfit for stop-loss cash risk; if minimum lot breaches budget, skip.
+- No martingale, grid, averaging down or recovery sizing.
 
-## Planned interfaces
-- Regime: `{ bias: LONG | SHORT | NEUTRAL }`
-- Signal: `{ direction, entry_reference, atr, stop_distance, target_R }`
-- Risk: `{ approved, volume, reason }`
-- Execution: `{ submitted, retcode, order_ticket }`
+## 4. Execution Agent
+- Rechecks trade permission and tick validity.
+- Calculates margin with OrderCalcMargin and rejects if estimated margin exceeds 80% of free margin.
+- Applies symbol filling mode, deviation, broker stop-distance checks and records server retcodes.
+- Never increases approved risk or volume.
 
-## Multi-agent expansion
-A future external research service may produce signed, timestamped analysis proposals, but the MT5 Risk Agent remains the final authority. Never allow an external agent to bypass local risk checks or directly hold broker credentials.
+## 5. Supervisor Agent
+- Coordinates pipeline and blocks duplicate positions, stale/invalid data and daily-limit breaches.
+- Risk veto is authoritative. Emergency close attempts are best-effort; broker rejection, disconnection or closed markets can prevent closure.
+- Daily counters/baseline use terminal Global Variables and broker-server date.
+
+## 6. QA / Backtest Agent
+- Offline only. Evaluates real-tick backtests, spread/commission/slippage assumptions, out-of-sample periods, parameter sensitivity, drawdown, expectancy and trade distribution.
+- Rejects parameter sets that only work in a narrow period or collapse under modest cost changes.
+- Cannot place trades or modify live risk settings.
+
+## Decision protocol
+`Market data -> Regime -> Signal -> Risk veto -> Execution preflight -> Broker -> Audit`
+
+Every stage must pass. Do not interpret an agent's confidence or a backtest result as a guarantee of future returns.
