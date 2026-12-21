@@ -100,13 +100,35 @@ bool HasOurPosition()
    return false;
 }
 
+void CloseOurPositions(const string why)
+{
+   for(int i = PositionsTotal()-1; i >= 0; --i)
+   {
+      ulong ticket = PositionGetTicket(i);
+      if(ticket > 0 && PositionGetString(POSITION_SYMBOL) == _Symbol &&
+         (ulong)PositionGetInteger(POSITION_MAGIC) == InpMagic)
+      {
+         if(!trade.PositionClose(ticket))
+            Print("Emergency close failed: ", why, " retcode=", trade.ResultRetcode(),
+                  " ", trade.ResultRetcodeDescription());
+         else
+            Print("Position closed by risk supervisor: ", why);
+      }
+   }
+}
+
 bool RiskGuard(string &reason)
 {
    LoadDailyState();
    double eq = AccountInfoDouble(ACCOUNT_EQUITY);
    if(dayStartEquity <= 0) { reason = "Invalid daily equity baseline"; return false; }
    double ddPct = 100.0 * (dayStartEquity - eq) / dayStartEquity;
-   if(ddPct >= InpDailyLossLimitPct) { reason = "Daily equity loss limit reached"; return false; }
+   if(ddPct >= InpDailyLossLimitPct)
+   {
+      reason = "Daily equity loss limit reached";
+      CloseOurPositions(reason);
+      return false;
+   }
    if(tradesToday >= InpMaxTradesPerDay) { reason = "Daily trade limit reached"; return false; }
    if(HasOurPosition()) { reason = "Position already open"; return false; }
    MqlTick tick;
@@ -220,7 +242,15 @@ int OnInit()
       return INIT_PARAMETERS_INCORRECT;
    }
 
+   if(!TerminalInfoInteger(TERMINAL_TRADE_ALLOWED) ||
+      !MQLInfoInteger(MQL_TRADE_ALLOWED))
+   {
+      Print("Algo trading is not enabled in terminal/EA settings.");
+      return INIT_FAILED;
+   }
+
    gvPrefix = "MAXAU_" + _Symbol + "_" + (string)InpMagic;
+   dayKey = DateKey();
    LoadDailyState();
 
    hEma50  = iMA(_Symbol, PERIOD_M5, 50, 0, MODE_EMA, PRICE_CLOSE);
