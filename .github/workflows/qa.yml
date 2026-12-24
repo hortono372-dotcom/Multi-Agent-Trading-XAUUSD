@@ -1,0 +1,24 @@
+name: Repository QA
+
+on:
+  push:
+    branches: [main, "qa/**"]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  python-qa:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Run lightweight safety tests
+        run: python -m unittest discover -s tests -v
+
+# This workflow checks source-level safety and generic sizing behavior only.
+# It does not compile MQL5 or run MT5 Strategy Tester/backtests.
