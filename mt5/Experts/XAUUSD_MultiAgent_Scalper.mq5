@@ -9,6 +9,7 @@
 #include <Trade/Trade.mqh>
 CTrade trade;
 
+input bool   InpAnalysisOnly      = true; // true: analyze/log signals; never submit orders
 input double InpRiskPercent       = 2.0;
 input double InpDailyLossLimitPct = 4.0;
 input int    InpMaxTradesPerDay   = 5;
@@ -133,7 +134,7 @@ bool RiskGuard(string &reason)
    if(ddPct >= InpDailyLossLimitPct)
    {
       reason = "Daily equity loss limit reached";
-      CloseOurPositions(reason);
+      if(!InpAnalysisOnly) CloseOurPositions(reason);
       return false;
    }
    if(tradesToday >= InpMaxTradesPerDay) { reason = "Daily trade limit reached"; return false; }
@@ -304,6 +305,22 @@ void EvaluateAndTrade()
       marginRequired <= 0 || marginRequired > AccountInfoDouble(ACCOUNT_MARGIN_FREE) * 0.80)
    { Print("Execution Agent veto: insufficient free margin or margin calculation failed"); return; }
 
+   if(InpAnalysisOnly)
+   {
+      double estimatedLoss = 0.0;
+      double pnlAtStop = 0.0;
+      if(OrderCalcProfit(type, _Symbol, volume, entry, sl, pnlAtStop))
+         estimatedLoss = MathAbs(pnlAtStop);
+      Print("ANALYSIS ONLY | signal=", (buySignal ? "BUY" : "SELL"),
+            " entry=", DoubleToString(entry, _Digits),
+            " SL=", DoubleToString(sl, _Digits),
+            " TP=", DoubleToString(tp, _Digits),
+            " volume=", DoubleToString(volume, 2),
+            " estimatedRisk=", DoubleToString(estimatedLoss, 2),
+            " accountCurrency. No order sent.");
+      return;
+   }
+
    trade.SetExpertMagicNumber(InpMagic);
    trade.SetDeviationInPoints(InpDeviationPoints);
    trade.SetTypeFillingBySymbol(_Symbol);
@@ -335,8 +352,8 @@ int OnInit()
       return INIT_PARAMETERS_INCORRECT;
    }
 
-   if(!TerminalInfoInteger(TERMINAL_TRADE_ALLOWED) ||
-      !MQLInfoInteger(MQL_TRADE_ALLOWED))
+   if(!InpAnalysisOnly && (!TerminalInfoInteger(TERMINAL_TRADE_ALLOWED) ||
+      !MQLInfoInteger(MQL_TRADE_ALLOWED)))
    {
       Print("Algo trading is not enabled in terminal/EA settings.");
       return INIT_FAILED;
